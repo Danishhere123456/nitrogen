@@ -4,4 +4,4 @@ An interactive website about controlled-release (polymer-coated) urea fertilizer
 
 Undergraduate chemistry honors project. Version 1 draft for peer review.
 
-The research, data, chemistry content and conclusions are the project team's own. The website design, code and interactive features were made with AI (Claude, by Anthropic).
+The research, data, chemistry content and conclusions are the project team's own. The website design, visuals, code and interactive features were made with AI (Claude, by Anthropic).
