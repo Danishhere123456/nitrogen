@@ -374,6 +374,7 @@ details[open]>summary::before{content:"−"}
 #editbar b{font-family:var(--display)}
 #editbar button{border:0;border-radius:999px;padding:.6em 1.1em;font-weight:600;background:#f3f5ef;color:#16221a;-webkit-text-fill-color:#16221a}
 #editbar button.main{background:var(--grain)}
+#editbar button:disabled{opacity:.45;cursor:default}
 #editbar input{border-radius:10px;border:0;padding:.55em .8em;min-width:240px;color:#16221a;background:#fff}
 #editbar .msg{flex-basis:100%;color:#e9b949}
 body.editing [data-ed]{outline:2px dashed rgba(233,185,73,.8);outline-offset:3px;cursor:text;border-radius:4px}
@@ -1098,7 +1099,9 @@ const LAB={};
     bar.innerHTML=`<b>Edit mode</b><span>Click any outlined text and type.</span>
       <button type="button" id="edOther">Text that appears after clicking</button>
       ${getKey()?"":'<input type="password" id="edKey" placeholder="Paste your GitHub access key" autocomplete="off">'}
+      <button type="button" id="edUndo" disabled>Undo</button>
       <button type="button" class="main" id="edSave">Save to the live site</button>
+      <button type="button" id="edRevert">Undo last save</button>
       <button type="button" id="edExit">Exit without saving</button>
       ${getKey()?'<button type="button" id="edForget">Forget my key on this browser</button>':""}
       <span class="msg" aria-live="polite"></span>`;
@@ -1111,7 +1114,57 @@ const LAB={};
     bar.querySelector("#edOther").onclick=()=>panel.classList.toggle("open");
     bar.querySelector("#edExit").onclick=()=>{location.hash="";location.reload()};
     bar.querySelector("#edSave").onclick=save;
+    bar.querySelector("#edUndo").onclick=undo;
+    bar.querySelector("#edRevert").onclick=revert;
+    cur=snap();document.addEventListener("input",onInput,true);
+    const fit=()=>{panel.style.bottom=(bar.offsetHeight+24)+"px"};fit();addEventListener("resize",fit);
     const f=bar.querySelector("#edForget");if(f)f.onclick=()=>{setKey("");msg("Key removed from this browser.")};
+  }
+  /* undo for unsaved changes: one step per burst of typing */
+  let hist=[],cur=null,typing=false,tmr=0,armed=0;
+  function eds(){return [...document.querySelectorAll("[data-ed]")]}
+  function snap(){return {h:eds().map(e=>e.innerHTML),t:[...panel.querySelectorAll("textarea")].map(t=>t.value)}}
+  function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+  function undoState(){bar.querySelector("#edUndo").disabled=!(hist.length||typing)}
+  function onInput(e){
+    if(!e.target.closest("[data-ed],#edpanel textarea"))return;
+    if(!typing){hist.push(cur);typing=true}
+    clearTimeout(tmr);tmr=setTimeout(()=>{typing=false;cur=snap();if(same(cur,hist[hist.length-1]))hist.pop();undoState()},700);
+    undoState();
+  }
+  function undo(){
+    if(typing){clearTimeout(tmr);typing=false;cur=snap()}
+    while(hist.length&&same(hist[hist.length-1],cur))hist.pop();
+    if(!hist.length){undoState();msg("Nothing left to undo.");return}
+    const s=hist.pop();const el=eds();
+    s.h.forEach((h,i)=>{if(el[i])el[i].innerHTML=h});
+    panel.querySelectorAll("textarea").forEach((t,i)=>t.value=s.t[i]);
+    cur=s;undoState();msg(hist.length?"Undone.":"Undone. You're back to how the page was when you opened it.");
+  }
+  /* undo the most recent save: put back the version from before it */
+  async function revert(){
+    const btn=bar.querySelector("#edRevert");
+    if(Date.now()-armed>6000){armed=Date.now();btn.textContent="Click again to confirm";msg("This puts the live site back to how it was before your most recent save.");setTimeout(()=>{if(Date.now()-armed>=6000)btn.textContent="Undo last save"},6100);return}
+    armed=0;btn.textContent="Undo last save";
+    const inp=bar.querySelector("#edKey");const key=(inp&&inp.value.trim())||getKey();
+    if(!key){msg("Paste your GitHub access key first.");return}
+    msg("Undoing your last save...");
+    try{
+      const h={Authorization:"Bearer "+key,Accept:"application/vnd.github+json"};
+      const c=await fetch(`https://api.github.com/repos/${REPO}/commits?path=${FILE}&sha=main&per_page=2`,{headers:h,cache:"no-store"});
+      if(c.status===401||c.status===403){msg("GitHub didn't accept that key. Check that it can edit the nitrogen repository's contents.");return}
+      if(!c.ok){msg("Couldn't read the save history from GitHub ("+c.status+").");return}
+      const list=await c.json();
+      if(list.length<2||!/^Edit site text in edit mode/.test(list[0].commit.message)){msg("The latest change wasn't an edit-mode save, so there's nothing to undo here.");return}
+      const now=await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=main`,{headers:h,cache:"no-store"});
+      const before=await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}?ref=${list[1].sha}`,{headers:h,cache:"no-store"});
+      if(!now.ok||!before.ok){msg("Couldn't read the file from GitHub. Nothing was changed.");return}
+      const nm=await now.json(),bm=await before.json();
+      const p=await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE}`,{method:"PUT",headers:{...h,"Content-Type":"application/json"},body:JSON.stringify({message:"Undo last edit-mode save",content:bm.content.replace(/\n/g,""),sha:nm.sha,branch:"main"})});
+      if(!p.ok){msg("GitHub refused the undo ("+p.status+"). Nothing was changed.");return}
+      if(inp&&inp.value.trim())setKey(key);
+      msg("Done. The live site goes back to the earlier version in about a minute. Refresh after that before editing again.");
+    }catch(err){msg("Something went wrong: "+err.message+". Nothing was changed.")}
   }
   function blockLinks(e){if(e.target.closest("[data-ed]")&&e.target.closest("a"))e.preventDefault()}
   function plainPaste(e){if(!e.target.closest("[data-ed]"))return;e.preventDefault();document.execCommand("insertText",false,(e.clipboardData||window.clipboardData).getData("text/plain"))}
