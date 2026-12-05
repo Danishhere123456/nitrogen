@@ -511,7 +511,7 @@ footer li{margin-bottom:6px;word-break:break-word}
     <div class="chap"><i style="background:var(--c-release)"></i>Release chemistry</div>
     <div class="section-head">
       <h2 id="release-h">The release lab</h2>
-      <p>This is a simplified model of one coated pellet sitting in the soil. Water has to work its way in through the shell and dissolve the urea, and then the dissolved urea has to work its way back out. Change the shell and the soil below, and the graph shows whether the nitrogen comes out when the crop actually needs it.</p>
+      <p>This is a simplified model of one coated pellet sitting in the soil. Water has to work its way in through the shell and dissolve the urea, and then the dissolved urea has to work its way back out. <div><br></div><div>Bellow you will be able to change the shell thickness and the soil moisture and temperature.</div></p>
     </div>
     <div class="lab">
       <div class="card">
@@ -531,7 +531,7 @@ footer li{margin-bottom:6px;word-break:break-word}
           <div class="ctl"><span class="lbl">Granule condition</span><label class="check"><input type="checkbox" id="damage"> Coating cracked during handling</label></div>
         </div>
         <canvas id="granule" aria-label="Cross-section of a coated urea granule. Water moves in, dissolved urea moves out." role="img"></canvas>
-        <p class="note">This is a teaching model, so the curves are simplified. Which way each change pushes the release comes from our sources, but the exact days are only for illustration.</p>
+        <p class="note">Note: This is a simplified model </p>
       </div>
       <div>
         <div class="verdict-box" aria-live="polite">
@@ -1196,6 +1196,7 @@ const LAB={};
   addEventListener("hashchange",check);check();
 })();
 </script>
+
 
 
 
